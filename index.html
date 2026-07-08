@@ -1724,9 +1724,22 @@
     position: absolute; inset: 0; z-index: 80;
     display: flex; align-items: center; justify-content: center; padding: 24px;
     background: rgba(5,6,10,0.82); backdrop-filter: blur(4px);
-    opacity: 0; transition: opacity 260ms;
+    opacity: 0;
+    /* Inert by default so the (permanently mounted) overlay never blocks
+       clicks on the app beneath it. Only the .show state — added by
+       playMoments() while a popup is on screen — captures pointer events.
+       `visibility: hidden` also keeps it out of the a11y/hit-test tree.
+       Delayed-visibility technique: on hide, visibility waits 260ms so the
+       opacity fade-out is still seen; on show it flips visible instantly
+       (delay 0) so the modal is interactive on the same frame it appears. */
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 260ms, visibility 0s 260ms;
   }
-  .moment-overlay.show { opacity: 1; }
+  .moment-overlay.show {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transition: opacity 260ms, visibility 0s 0s;
+  }
   .moment-card {
     width: 100%; max-width: 340px; text-align: center;
     background: linear-gradient(180deg, var(--panel-hi), var(--panel));
