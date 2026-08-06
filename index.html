@@ -1760,6 +1760,120 @@
   .moment-card .m-actions { display: flex; gap: 8px; margin-top: 16px; position: relative; }
   .moment-card .m-count { font-size: 9px; color: var(--ink-faint); margin-top: 10px; font-family: var(--mono); position: relative; }
 
+  /* ===== First-time onboarding (orientation walkthrough + training) =====
+     Reuses the proven delayed-visibility pattern from .moment-overlay so an
+     inactive overlay can NEVER capture clicks on the app beneath it: it is
+     pointer-events:none + visibility:hidden until .show is applied, and on
+     hide the visibility flip is delayed so the fade-out is still seen. */
+  .onboard-overlay {
+    position: absolute; inset: 0; z-index: 90;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 220ms, visibility 0s 220ms;
+  }
+  .onboard-overlay.show {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transition: opacity 220ms, visibility 0s 0s;
+  }
+  /* Centered-dialog mode (countdown / recommend / skip-confirm / recap) dims
+     the whole frame. Spotlight mode stays transparent because the cutout's
+     own huge box-shadow supplies the dimming. In both modes the overlay
+     container captures pointer events so the app beneath is inert while a
+     guided step is on screen. */
+  .onboard-overlay.mode-center {
+    background: rgba(5,6,10,0.82); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  }
+  .onboard-overlay.mode-spot { background: transparent; }
+
+  /* Spotlight cutout: the interior stays clear so the highlighted control is
+     visible, and the 9999px box-shadow dims everything around it. */
+  .spot-hole {
+    position: absolute; border-radius: 14px; pointer-events: none;
+    box-shadow: 0 0 0 3px var(--accent), 0 0 0 9999px rgba(5,6,10,0.80);
+    transition: left 240ms ease, top 240ms ease, width 240ms ease, height 240ms ease;
+  }
+  .spot-hole::after {
+    content: ''; position: absolute; inset: -3px; border-radius: 16px;
+    border: 2px solid var(--accent); animation: obPulse 1.6s ease-in-out infinite;
+  }
+  @keyframes obPulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+  /* Callout anchored near the highlighted control. */
+  .ob-callout {
+    position: absolute; width: min(300px, calc(100% - 24px));
+    background: linear-gradient(180deg, var(--panel-hi), var(--panel));
+    border: 1px solid var(--line-strong); border-radius: 16px; padding: 14px 15px 13px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.6); pointer-events: auto;
+    transition: left 220ms ease, top 220ms ease;
+  }
+  .ob-callout .ob-prog { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--accent); font-weight: 800; }
+  .ob-callout .ob-title { font-size: 16px; font-weight: 900; letter-spacing: -0.3px; margin: 4px 0 5px; }
+  .ob-callout .ob-body { font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+  .ob-callout .ob-actions { display: flex; gap: 8px; align-items: center; margin-top: 13px; }
+  .ob-callout .ob-actions .grow { flex: 1; }
+  .ob-callout .ob-skip { background: none; border: none; color: var(--ink-dim); font-size: 11px; font-weight: 700; cursor: pointer; padding: 6px; }
+  .ob-callout .ob-skip:hover { color: var(--ink); }
+  .ob-callout .ob-caret { position: absolute; width: 14px; height: 14px; background: var(--panel-hi); border: 1px solid var(--line-strong); transform: rotate(45deg); }
+  .ob-callout.below .ob-caret { top: -8px; border-right: none; border-bottom: none; }
+  .ob-callout.above .ob-caret { bottom: -8px; border-left: none; border-top: none; }
+
+  /* Centered dialog card (countdown / recommend / skip-confirm). */
+  .ob-card {
+    width: 100%; max-width: 330px; text-align: center;
+    background: linear-gradient(180deg, var(--panel-hi), var(--panel));
+    border: 1px solid var(--line-strong); border-radius: 20px; padding: 22px 20px;
+    box-shadow: 0 30px 70px rgba(0,0,0,0.7);
+  }
+  .ob-card .ob-kick { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; font-weight: 800; color: var(--accent); }
+  .ob-card .ob-h { font-size: 20px; font-weight: 900; letter-spacing: -0.4px; margin: 8px 0 4px; }
+  .ob-card .ob-p { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+  .ob-card .ob-sub { font-size: 11px; color: var(--ink-dim); margin-top: 6px; }
+  .ob-card .ob-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+  .ob-count { font-family: var(--mono); font-weight: 900; font-size: 74px; line-height: 1; color: var(--accent); margin: 6px 0; }
+  .ob-count.go { color: var(--accent-2); }
+
+  /* "Practice" pill + "Recommended" badge. */
+  .train-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: var(--accent-2); background: rgba(37,230,164,0.10); border: 1px solid rgba(37,230,164,0.35); padding: 3px 9px; border-radius: 999px; }
+  .recommended { display: inline-flex; align-items: center; font-size: 9px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: var(--accent-3); background: rgba(255,182,77,0.12); border: 1px solid rgba(255,182,77,0.4); padding: 2px 7px; border-radius: 999px; margin-left: 6px; }
+
+  /* Inline "new Training Shift available" callout on the hub. */
+  .train-callout { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255,182,77,0.08); border: 1px solid rgba(255,182,77,0.3); }
+  .train-callout .tc-body { flex: 1; font-size: 11.5px; color: var(--ink-2); line-height: 1.4; }
+  .train-callout .tc-body strong { color: var(--ink); }
+  .train-callout .tc-x { background: none; border: none; color: var(--ink-dim); font-size: 16px; cursor: pointer; padding: 2px 6px; line-height: 1; }
+
+  /* Training station chrome. */
+  .tr-chrome { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+  .tr-chrome .tr-step { font-family: var(--mono); font-size: 11px; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
+  .tr-teach { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; margin: 2px 0 10px; }
+  .tr-teach strong { color: var(--ink); }
+  .tr-fb { font-size: 12.5px; line-height: 1.5; border-radius: 12px; padding: 11px 13px; margin-top: 10px; border: 1px solid var(--line); background: var(--card-strong); }
+  .tr-fb.ok { color: var(--accent-2); border-color: rgba(37,230,164,0.4); background: rgba(37,230,164,0.08); }
+  .tr-fb.no { color: var(--accent-3); border-color: rgba(255,182,77,0.4); background: rgba(255,182,77,0.08); }
+  .tr-fb .fb-why { display: block; color: var(--ink-2); margin-top: 4px; font-size: 11.5px; }
+  .tr-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .tr-ada-note { font-size: 11px; color: var(--accent); margin-top: 6px; font-weight: 700; }
+
+  /* Context hint bar (non-blocking, auto-dismiss). */
+  .ctx-hint {
+    position: absolute; left: 12px; right: 12px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 70;
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(10,15,28,0.94); border: 1px solid var(--line-strong); border-radius: 12px;
+    padding: 10px 13px; box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    font-size: 12px; color: var(--ink); line-height: 1.4;
+    opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px);
+    transition: opacity 200ms, transform 200ms, visibility 0s 200ms;
+  }
+  .ctx-hint.show { opacity: 1; visibility: visible; transform: none; transition: opacity 200ms, transform 200ms, visibility 0s 0s; }
+  .ctx-hint .ch-ic { color: var(--accent); flex-shrink: 0; display: flex; }
+  .ctx-hint .ch-ic svg { width: 16px; height: 16px; }
+
+  /* Reduced motion: no spotlight tween / pulse, no hint slide. */
+  #app.reduce-motion .spot-hole, #app.reduce-motion .ob-callout { transition: none; }
+  #app.reduce-motion .spot-hole::after { animation: none; opacity: 0.8; }
+  #app.reduce-motion .ctx-hint { transition: opacity 120ms, visibility 0s; transform: none; }
+
   /* Wave-type banner (endless) */
   .wave-type { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; }
   .wave-type.calm { color: var(--accent-2); background: rgba(37,230,164,0.1); border: 1px solid rgba(37,230,164,0.35); }
@@ -1835,6 +1949,11 @@
     <div class="score-hud" id="scoreHud"><span class="sh-k">SCORE</span><span class="sh-v" id="scoreVal">0</span></div>
   </main>
   <div class="moment-overlay" id="momentOverlay" aria-live="polite"></div>
+  <!-- Onboarding overlays (orientation spotlight, story countdown, dialogs).
+       Inert by default via the delayed-visibility pattern above. -->
+  <div class="onboard-overlay" id="onboardOverlay" role="dialog" aria-modal="true" aria-label="Tutorial"></div>
+  <!-- Non-blocking first-use hint bar shown during real Story chapters. -->
+  <div class="ctx-hint" id="ctxHint" role="status" aria-live="polite"></div>
 </div>
 
 <script>
@@ -2048,6 +2167,18 @@ function defaultSave() {
     challengesDone: {},   // { challengeId: true } (lifetime)
     settings: { reduceMotion: false, colorBlind: false, sfx: true, music: true },
     storyBeaten: false,
+    // First-time onboarding progress. Deep-merged into old saves by
+    // mergeSave(), so existing players gain these keys at their defaults
+    // without losing any XP / records / unlocks / settings. See
+    // migrateOnboarding() for the "experienced player" fast-path.
+    onboarding: {
+      orientationComplete: false,   // finished/skipped the spotlight tour
+      trainingComplete: false,      // cleared all 8 Training Shift stations
+      trainingRewardClaimed: false, // one-time XP + Training badge granted
+      trainingPromptSeen: false,    // shown the one-time "new Training" hub nudge
+      storyIntroSeen: false,        // saw the first-run onsale countdown
+      chapterHintsSeen: {},         // { chapterNum: true } first-use Story hints
+    },
   };
 }
 
@@ -2454,6 +2585,7 @@ const Achievements = {
   legendary:      { icon: '👑', name: 'Legendary', desc: 'Reach a x20 combo.' },
   high_roller:    { icon: '💰', name: 'High Roller', desc: 'Score 12,000+ in a single run.' },
   survivor:       { icon: '🌊', name: 'Wave Survivor', desc: 'Reach Endless wave 8.' },
+  training_ace:   { icon: '🎓', name: 'Trained Operator', desc: 'Complete the Training Shift.' },
 };
 // Queue of pending "moment" popups (achievements + cosmetics) to show in sequence.
 let MomentQueue = [];
@@ -2798,6 +2930,13 @@ function setScreen(html, onMount) {
 // Per-chapter ambient mood lighting (presentation only).
 const ChapterMood = { 4: 'cyber', 5: 'surge', 8: 'gate' };
 function gotoChapter(n) {
+  // First real Story run only: play the "ONSALE OPENS IN 3·2·1·GO" intro once,
+  // after the event is chosen (entering Chapter 2). Never before every chapter.
+  if (n === 2 && Run && Run.mode === 'story' && !Save.onboarding.storyIntroSeen) {
+    Save.onboarding.storyIntroSeen = true; persist();
+    playStoryIntro(() => gotoChapter(2));
+    return;
+  }
   State.chapter = n;
   Combo.reset();
   setMood(ChapterMood[n] || '');
@@ -2814,6 +2953,9 @@ function gotoChapter(n) {
   else if (n === 7) renderCh7();
   else if (n === 8) renderCh8();
   else if (n === 9) renderEnd();
+  // First-use contextual hint for real Story chapters (never in Endless, never
+  // on repeat visits — the flag is saved per chapter). Non-blocking.
+  if (Run && Run.mode === 'story' && n >= 3 && n <= 8) maybeContextHint(n);
 }
 
 // ----- Transition router ---------------------------------------------
@@ -3095,6 +3237,12 @@ function renderTitle() {
   const pct = Math.round((lv.into / lv.need) * 100);
   const nextUnlock = nextUnlockPreview();
   const endlessReady = Save.storyBeaten;
+  // Onboarding-driven hub state.
+  const ob = Save.onboarding;
+  const trainingDone = ob.trainingComplete;
+  // One-time nudge for experienced players (orientation already complete via
+  // migration) who have never taken the new, optional Training Shift.
+  const showTrainingCallout = ob.orientationComplete && !trainingDone && !ob.trainingPromptSeen;
   // Today's best score (across both modes) for the hub chip.
   const todayK = dayKey();
   const todayScores = [...Save.leaderboard.story, ...Save.leaderboard.endless].filter(e => e.dateKey === todayK).map(e => e.score);
@@ -3142,8 +3290,18 @@ function renderTitle() {
           </div>
         </div>` : ''; }).join('')}
     </div>` : ''}
+    ${showTrainingCallout ? `
+    <div class="train-callout" id="trainCallout">
+      <span class="train-badge">New</span>
+      <div class="tc-body"><strong>Training Shift available.</strong> A short, no-stakes practice run of every stage.</div>
+      <button class="tc-x" id="trainCalloutX" aria-label="Dismiss">×</button>
+    </div>` : ''}
     <div class="stack">
       <button class="btn" id="startBtn">Start the Onsale</button>
+      <button class="btn ghost" id="trainingBtn">
+        Training Shift${!trainingDone ? '<span class="recommended">Recommended</span>' : ''}
+        <span class="small muted" style="display:block;font-weight:600;margin-top:2px">Practice · No career penalties</span>
+      </button>
       <button class="btn ${endlessReady ? 'warn' : 'ghost'}" id="endlessBtn" ${endlessReady ? '' : 'disabled'}>
         ${endlessReady ? 'Endless Onsale' : '🔒 Endless — beat Story to unlock'}
       </button>
@@ -3155,11 +3313,19 @@ function renderTitle() {
     <div class="spacer"></div>
   `;
   setScreen(html, (root) => {
-    $('#startBtn', root).addEventListener('click', () => { playSfx('ui_confirm'); startRun('story'); });
+    // Start the Onsale → recommend-confirm gate if Training isn't done yet.
+    $('#startBtn', root).addEventListener('click', () => { playSfx('ui_confirm'); beginStory(); });
+    $('#trainingBtn', root).addEventListener('click', () => { playSfx('ui_confirm'); startTraining(); });
     const eb = $('#endlessBtn', root);
     if (endlessReady) eb.addEventListener('click', () => { playSfx('ui_confirm'); startRun('endless'); });
     $('#viewCollection', root).addEventListener('click', () => { playSfx('ui_tap'); renderCollection(); });
     $('#settingsBtn', root).addEventListener('click', () => { playSfx('ui_tap'); renderSettings(); });
+    const calloutX = $('#trainCalloutX', root);
+    if (calloutX) calloutX.addEventListener('click', () => {
+      playSfx('ui_back');
+      Save.onboarding.trainingPromptSeen = true; persist();
+      const c = $('#trainCallout', root); if (c) c.remove();
+    });
   });
 }
 
@@ -5001,6 +5167,19 @@ function renderSettings() {
     <div class="section-title"><div class="eyebrow"><span class="led"></span> Audio</div></div>
     ${toggle('sfx', 'Sound Effects', 'Reserved — audio hooks are wired for a future update.')}
     ${toggle('music', 'Music', 'Reserved — arena soundtrack coming later.')}
+    <div class="section-title"><div class="eyebrow"><span class="led"></span> Help &amp; Tutorials</div></div>
+    <div class="set-row">
+      <div class="set-meta"><div class="set-name">Operator Orientation</div><div class="set-desc">Replay the guided tour of the home screen.</div></div>
+      <button class="btn ghost sm" id="replayOrientBtn" style="width:auto">Replay</button>
+    </div>
+    <div class="set-row">
+      <div class="set-meta"><div class="set-name">Training Shift</div><div class="set-desc">Practice every stage — no career penalties.</div></div>
+      <button class="btn ghost sm" id="startTrainBtn" style="width:auto">Start</button>
+    </div>
+    <div class="set-row">
+      <div class="set-meta"><div class="set-name">Chapter Hints</div><div class="set-desc">Show the first-use Story hints again.</div></div>
+      <button class="btn ghost sm" id="resetHintsBtn" style="width:auto">Reset</button>
+    </div>
     <div class="section-title"><div class="eyebrow"><span class="led"></span> Save Data</div></div>
     <div class="set-row">
       <div class="set-meta"><div class="set-name">Reset Save</div><div class="set-desc">Erase all XP, unlocks, records & career stats.</div></div>
@@ -5022,6 +5201,18 @@ function renderSettings() {
       t.addEventListener('click', flip);
       t.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
     });
+    $('#replayOrientBtn', root).addEventListener('click', () => {
+      playSfx('ui_tap');
+      // Return to the hub first so the spotlight has real targets, then tour.
+      State.chapter = 0; renderHUD(); renderTitle();
+      startOrientation(true);
+    });
+    $('#startTrainBtn', root).addEventListener('click', () => { playSfx('ui_tap'); startTraining(); });
+    $('#resetHintsBtn', root).addEventListener('click', (e) => {
+      playSfx('ui_tap');
+      Save.onboarding.chapterHintsSeen = {}; persist();
+      showToast('Chapter hints reset.');
+    });
     $('#resetBtn', root).addEventListener('click', () => {
       if (root._confirmReset) {
         resetSave(); applyEquippedTheme(); applySettings();
@@ -5038,11 +5229,930 @@ function renderSettings() {
   });
 }
 
+/* ==================================================================
+   ONBOARDING — Operator Orientation + Training Shift (first-time UX)
+   ------------------------------------------------------------------
+   Two deliberately-separate systems (never merged):
+     • Orientation — a guided spotlight tour of the REAL hub (read-only).
+     • Training    — a forgiving, replayable practice run (8 stations).
+   Plus: a one-time first-Story countdown and one-time contextual hints.
+   Every overlay reuses the delayed-visibility pattern (see .moment-overlay)
+   so an inactive overlay can never block clicks on the app beneath it.
+   None of this touches Story/Endless scoring, meters, or progression.
+   ================================================================== */
+
+const ONBOARD_XP_REWARD = 60; // one-time Training reward — deliberately small, no farming
+
+// Small inline icons/markup reused by onboarding.
+const IC_HINT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>';
+const BOT_AV_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 8V4M9 2h6"/><circle cx="9" cy="13" r="1.3" fill="currentColor"/><circle cx="15" cy="13" r="1.3" fill="currentColor"/></svg>';
+
+// Transient walkthrough state (never persisted).
+const OnboardingState = {
+  active: false,
+  mode: null,          // 'orientation' | 'skip-confirm' | 'recommend' | null
+  stepIndex: 0,
+  steps: [],
+  fromReplay: false,
+  keyHandler: null,
+  reposition: null,
+  returnFocusTo: null,
+};
+
+function obOverlay() { return document.getElementById('onboardOverlay'); }
+function obShow(mode) {
+  const ov = obOverlay();
+  ov.classList.remove('mode-spot', 'mode-center');
+  ov.classList.add(mode === 'center' ? 'mode-center' : 'mode-spot');
+  ov.classList.add('show');
+}
+function obClear() {
+  const ov = obOverlay();
+  ov.classList.remove('show');
+  // Delay the content wipe until the fade completes; only wipe if still hidden
+  // so a rapid re-open (step transition) never blanks a live overlay.
+  setTimeout(() => {
+    if (!ov.classList.contains('show')) {
+      ov.innerHTML = '';
+      ov.classList.remove('mode-spot', 'mode-center');
+    }
+  }, 240);
+}
+function rectsOverlap(a, b) {
+  const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+  return ra.right > rb.left && ra.left < rb.right && ra.bottom > rb.top && ra.top < rb.bottom;
+}
+
+/* ---- Migration + first-launch decision ------------------------------ */
+function migrateOnboarding() {
+  const ob = Save.onboarding;
+  if (!ob) return; // mergeSave guarantees this exists; guard defensively
+  let hadSave = false;
+  try { hadSave = !!localStorage.getItem(SAVE_KEY); } catch (e) { hadSave = false; }
+  // Signals of an experienced player who predates onboarding.
+  const hasProgress = Save.career.runs > 0 || Save.storyBeaten || Save.xp > 0 || Save.level > 1
+    || (Save.leaderboard.story.length + Save.leaderboard.endless.length) > 0
+    || Object.keys(Save.achievements).length > 0;
+  if (hadSave && hasProgress && !ob.orientationComplete) {
+    // Don't force veterans through the tour or the first-run countdown; the
+    // Training Shift still surfaces as new & optional (hub callout).
+    ob.orientationComplete = true;
+    ob.storyIntroSeen = true;
+    persist();
+  }
+}
+function maybeStartOnboarding() {
+  // Fresh save (or wiped/corrupt): auto-open the guided orientation once.
+  if (!Save.onboarding.orientationComplete) startOrientation(false);
+  // Experienced players get the optional Training nudge inline on the hub
+  // (renderTitle → showTrainingCallout); no auto overlay for them.
+}
+
+/* ---- Operator Orientation (guided spotlight tour) ------------------- */
+const ORIENTATION_STEPS = [
+  { sel: '.title-hero', title: 'Welcome, Operator',
+    body: 'You are the Operator responsible for guiding a major live-event onsale from announcement to showtime.' },
+  { sel: '#meterFan', title: 'Fans',
+    body: 'Fans measures customer confidence and satisfaction. Smooth queues, fair access and fast support keep it high.' },
+  { sel: '#meterIntegrity', title: 'Integrity',
+    body: 'Integrity represents fraud prevention, ticket security and fair access. Block bots and scalpers to protect it.' },
+  { sel: '#meterOps', title: 'Operations',
+    body: 'Operations tracks how smoothly the event runs — server load, checkout stability and throughput.' },
+  { sel: '.prog-strip', title: 'Operator Level & XP',
+    body: 'Complete runs, earn medals and finish goals to gain XP. Leveling up unlocks new titles, themes and gear.' },
+  { sel: '.panel.tight', title: 'Daily & Weekly Goals', optional: true,
+    body: 'Optional objectives refresh on a timer. Clearing them awards bonus XP toward your next unlock.' },
+  { sel: '#collectionBtn', title: 'Collection',
+    body: 'Every badge, cosmetic and record you earn lives here. Tap the star any time to review your gallery.' },
+  { sel: '#startBtn', title: 'Start the Onsale', final: true,
+    body: 'That is the whole operation. Begin with a forgiving Training Shift, or head straight to the Home hub.' },
+];
+
+function startOrientation(fromReplay) {
+  // The tour points at real hub elements, so make sure we're on the hub.
+  if (State.chapter !== 0) { State.chapter = 0; renderHUD(); renderTitle(); }
+  const S = OnboardingState;
+  S.active = true;
+  S.mode = 'orientation';
+  S.fromReplay = !!fromReplay;
+  S.returnFocusTo = document.activeElement;
+  // Drop optional steps whose target isn't present (e.g. no active goals).
+  S.steps = ORIENTATION_STEPS.filter(s => !s.optional || document.querySelector(s.sel));
+  S.stepIndex = 0;
+  S.keyHandler = (e) => onOrientationKey(e);
+  document.addEventListener('keydown', S.keyHandler, true);
+  S.reposition = () => { if (S.active && S.mode === 'orientation') positionSpotlight(); };
+  window.addEventListener('resize', S.reposition);
+  window.addEventListener('scroll', S.reposition, true);
+  obShow('spot');
+  renderOrientationStep(0);
+}
+
+function renderOrientationStep(i) {
+  const S = OnboardingState;
+  S.mode = 'orientation';
+  S.stepIndex = i;
+  const step = S.steps[i];
+  const total = S.steps.length;
+  const isFirst = i === 0;
+  const ov = obOverlay();
+  ov.classList.remove('mode-center');
+  ov.classList.add('mode-spot');
+  ov.setAttribute('aria-label', `Orientation, step ${i + 1} of ${total}: ${step.title}`);
+  ov.innerHTML = `
+    <div class="spot-hole" id="obHole" aria-hidden="true"></div>
+    <div class="ob-callout" id="obCallout">
+      <div class="ob-caret" id="obCaret"></div>
+      <div class="ob-prog">Step ${i + 1} / ${total}</div>
+      <div class="ob-title">${step.title}</div>
+      <div class="ob-body">${step.body}</div>
+      <div class="ob-actions">
+        <button class="ob-skip" id="obSkip" type="button">Skip</button>
+        <span class="grow"></span>
+        ${isFirst ? '' : '<button class="btn ghost sm" id="obBack" type="button">Back</button>'}
+        <button class="btn confirm sm" id="obNext" type="button">${step.final ? 'Start Training' : 'Next'}</button>
+      </div>
+      ${step.final ? '<button class="btn ghost sm" id="obHome" type="button" style="width:100%;margin-top:8px">Continue to Home</button>' : ''}
+    </div>`;
+  const next = document.getElementById('obNext');
+  const back = document.getElementById('obBack');
+  const home = document.getElementById('obHome');
+  next.addEventListener('click', () => {
+    playSfx('ui_tap');
+    if (step.final) { finishOrientation({ suppressFocus: true }); startTraining(); }
+    else renderOrientationStep(i + 1);
+  });
+  if (back) back.addEventListener('click', () => { playSfx('ui_back'); renderOrientationStep(i - 1); });
+  document.getElementById('obSkip').addEventListener('click', () => confirmSkipOrientation());
+  if (home) home.addEventListener('click', () => { playSfx('ui_tap'); finishOrientation({}); });
+  positionSpotlight();
+  setTimeout(() => { const n = document.getElementById('obNext'); if (n) n.focus(); }, 30);
+}
+
+function positionSpotlight() {
+  const S = OnboardingState;
+  const step = S.steps[S.stepIndex];
+  const ov = obOverlay();
+  const hole = document.getElementById('obHole');
+  const callout = document.getElementById('obCallout');
+  const caret = document.getElementById('obCaret');
+  if (!hole || !callout) return;
+  const target = step.sel ? document.querySelector(step.sel) : null;
+  const reduce = !!Save.settings.reduceMotion;
+  if (target && target.scrollIntoView) {
+    try { target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' }); }
+    catch (e) { target.scrollIntoView(); }
+  }
+  const place = () => {
+    const ovRect = ov.getBoundingClientRect();
+    const pad = 8, margin = 12, gap = 14;
+    if (!target) { // fallback: no target → center the callout, hide the cutout
+      hole.style.display = 'none';
+      caret.style.display = 'none';
+      const cw = callout.offsetWidth, chh = callout.offsetHeight;
+      callout.style.left = Math.max(margin, (ovRect.width - cw) / 2) + 'px';
+      callout.style.top = Math.max(margin, (ovRect.height - chh) / 2) + 'px';
+      callout.classList.remove('above', 'below');
+      return;
+    }
+    hole.style.display = '';
+    caret.style.display = '';
+    const r = target.getBoundingClientRect();
+    const holeLeft = r.left - ovRect.left - pad;
+    const holeTop = r.top - ovRect.top - pad;
+    const holeW = r.width + pad * 2;
+    const holeH = r.height + pad * 2;
+    hole.style.left = holeLeft + 'px';
+    hole.style.top = holeTop + 'px';
+    hole.style.width = holeW + 'px';
+    hole.style.height = holeH + 'px';
+    const cw = callout.offsetWidth, chh = callout.offsetHeight;
+    let left = clamp(holeLeft + holeW / 2 - cw / 2, margin, Math.max(margin, ovRect.width - cw - margin));
+    const spaceBelow = ovRect.height - (holeTop + holeH);
+    let top, above;
+    if (spaceBelow >= chh + gap + margin) { top = holeTop + holeH + gap; above = false; }
+    else if (holeTop >= chh + gap + margin) { top = holeTop - chh - gap; above = true; }
+    else { top = clamp(ovRect.height - chh - margin, margin, ovRect.height - chh - margin); above = true; }
+    callout.style.left = left + 'px';
+    callout.style.top = top + 'px';
+    callout.classList.toggle('above', above);
+    callout.classList.toggle('below', !above);
+    let caretLeft = clamp(holeLeft + holeW / 2 - left - 7, 14, cw - 28);
+    caret.style.left = caretLeft + 'px';
+    caret.style.right = 'auto';
+  };
+  if (target && !reduce) setTimeout(place, 60); else place();
+}
+
+function obFocusables() {
+  return Array.from(obOverlay().querySelectorAll('button:not([disabled])')).filter(b => b.offsetParent !== null);
+}
+function onOrientationKey(e) {
+  const S = OnboardingState;
+  if (!S.active) return;
+  if (S.mode === 'skip-confirm' || S.mode === 'recommend') {
+    if (e.key === 'Escape' && S.mode === 'skip-confirm') { e.preventDefault(); e.stopPropagation(); cancelSkipOrientation(); }
+    return;
+  }
+  const i = S.stepIndex, step = S.steps[i];
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); confirmSkipOrientation(); return; }
+  if (e.key === 'ArrowRight') { e.preventDefault(); if (!step.final) renderOrientationStep(i + 1); return; }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); if (i > 0) renderOrientationStep(i - 1); return; }
+  if (e.key === 'Tab') { // trap focus inside the callout
+    const f = obFocusables();
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+}
+function confirmSkipOrientation() {
+  const S = OnboardingState;
+  S.mode = 'skip-confirm';
+  const ov = obOverlay();
+  ov.classList.remove('mode-spot'); ov.classList.add('mode-center');
+  ov.innerHTML = `
+    <div class="ob-card" role="alertdialog" aria-label="Skip the walkthrough?">
+      <div class="ob-kick">Orientation</div>
+      <div class="ob-h">Skip the walkthrough?</div>
+      <div class="ob-p">You can replay it any time from <strong>Settings → Help &amp; Tutorials</strong>.</div>
+      <div class="ob-actions">
+        <button class="btn confirm" id="obSkipYes" type="button">Skip walkthrough</button>
+        <button class="btn ghost" id="obSkipNo" type="button">Keep going</button>
+      </div>
+    </div>`;
+  document.getElementById('obSkipYes').addEventListener('click', () => { playSfx('ui_tap'); finishOrientation({}); });
+  document.getElementById('obSkipNo').addEventListener('click', () => { playSfx('ui_back'); cancelSkipOrientation(); });
+  setTimeout(() => { const b = document.getElementById('obSkipNo'); if (b) b.focus(); }, 30);
+}
+function cancelSkipOrientation() {
+  const S = OnboardingState;
+  S.mode = 'orientation';
+  const ov = obOverlay();
+  ov.classList.remove('mode-center'); ov.classList.add('mode-spot');
+  renderOrientationStep(S.stepIndex);
+}
+function finishOrientation(opts) {
+  opts = opts || {};
+  const S = OnboardingState;
+  S.active = false;
+  S.mode = null;
+  if (S.keyHandler) document.removeEventListener('keydown', S.keyHandler, true);
+  if (S.reposition) { window.removeEventListener('resize', S.reposition); window.removeEventListener('scroll', S.reposition, true); }
+  S.keyHandler = null; S.reposition = null;
+  Save.onboarding.orientationComplete = true;
+  persist();
+  obClear();
+  if (!opts.suppressFocus) {
+    setTimeout(() => {
+      const back = (S.returnFocusTo && document.contains(S.returnFocusTo)) ? S.returnFocusTo : document.getElementById('startBtn');
+      if (back && back.focus) back.focus();
+    }, 260);
+  }
+}
+
+/* ---- First-Story recommend gate + intro countdown ------------------- */
+function beginStory() {
+  if (Save.onboarding.trainingComplete) { startRun('story'); return; }
+  // Never hard-lock Story — strongly recommend Training, but allow skipping.
+  OnboardingState.mode = 'recommend';
+  const ov = obOverlay();
+  ov.innerHTML = `
+    <div class="ob-card" role="alertdialog" aria-label="Start Story now?">
+      <div class="ob-kick">Before you dive in</div>
+      <div class="ob-h">Story begins at full pace</div>
+      <div class="ob-p">The Training Shift is a short, no-stakes practice run of every stage. It's recommended for first-time Operators.</div>
+      <div class="ob-actions">
+        <button class="btn confirm" id="obGoTrain" type="button">Start Training</button>
+        <button class="btn ghost" id="obGoStory" type="button">Play Story Anyway</button>
+      </div>
+    </div>`;
+  obShow('center');
+  document.getElementById('obGoTrain').addEventListener('click', () => { playSfx('ui_confirm'); OnboardingState.mode = null; obClear(); startTraining(); });
+  document.getElementById('obGoStory').addEventListener('click', () => { playSfx('ui_tap'); OnboardingState.mode = null; obClear(); startRun('story'); });
+  setTimeout(() => { const b = document.getElementById('obGoTrain'); if (b) b.focus(); }, 30);
+}
+
+function playStoryIntro(onDone) {
+  const ev = State.artist;
+  const ov = obOverlay();
+  const reduce = !!Save.settings.reduceMotion;
+  const timers = [];
+  let finished = false;
+  const clearTimers = () => timers.forEach(t => clearTimeout(t));
+  const finish = () => { if (finished) return; finished = true; clearTimers(); obClear(); if (onDone) onDone(); };
+  const render = (numHtml, go) => {
+    ov.innerHTML = `
+      <div class="ob-card" role="dialog" aria-label="Onsale opening">
+        <div class="ob-kick">Onsale Opens In</div>
+        ${ev ? `<div class="ob-h" style="margin-top:4px">${ev.name}</div><div class="ob-sub">${ev.venue}</div>` : ''}
+        <div class="ob-count ${go ? 'go' : ''}" aria-live="assertive">${numHtml}</div>
+        <div class="ob-p">${go ? 'Doors are open — hold the line and open in the green window.' : 'The queue is filling. Get ready.'}</div>
+        <button class="ob-skip" id="obIntroSkip" type="button" style="margin-top:6px">Skip</button>
+      </div>`;
+    const sk = document.getElementById('obIntroSkip');
+    if (sk) sk.addEventListener('click', () => { playSfx('ui_tap'); finish(); });
+  };
+  obShow('center');
+  if (reduce) { render('GO', true); timers.push(setTimeout(finish, 600)); return; }
+  render('3'); playSfx('countdown_tick');
+  timers.push(setTimeout(() => { render('2'); playSfx('countdown_tick'); }, 750));
+  timers.push(setTimeout(() => { render('1'); playSfx('countdown_tick'); }, 1500));
+  timers.push(setTimeout(() => { render('GO', true); playSfx('gate_open'); }, 2250));
+  timers.push(setTimeout(finish, 3050));
+}
+
+/* ---- Contextual first-use hints during real Story chapters ---------- */
+const CHAPTER_HINTS = {
+  3: 'Open the gates during the green window.',
+  4: 'Drag suspicious accounts into Fraud Review.',
+  5: 'Boost to absorb load — keep every rack under 100%.',
+  6: "Match the fan's issue to the correct response.",
+  7: 'Escalate the cases that are genuinely murky.',
+  8: 'Check the QR, name and flags before deciding.',
+};
+function maybeContextHint(n) {
+  if (!CHAPTER_HINTS[n] || Save.onboarding.chapterHintsSeen[n]) return;
+  Save.onboarding.chapterHintsSeen[n] = true; persist();
+  showContextHint(CHAPTER_HINTS[n]);
+}
+function showContextHint(text) {
+  const el = document.getElementById('ctxHint');
+  if (!el) return;
+  el.innerHTML = `<span class="ch-ic">${IC_HINT}</span><span>${text}</span>`;
+  el.classList.add('show');
+  clearTimeout(showContextHint._t);
+  const hide = () => { el.classList.remove('show'); document.removeEventListener('pointerdown', onFirst, true); };
+  const onFirst = () => hide();
+  showContextHint._t = setTimeout(hide, 3600);
+  // Small delay so the tap that entered the chapter doesn't instantly dismiss it.
+  setTimeout(() => { if (el.classList.contains('show')) document.addEventListener('pointerdown', onFirst, true); }, 450);
+}
+
+/* ---- Training Shift (forgiving, replayable practice) ---------------- */
+const TrainingState = { active: false, index: 0, passed: [] };
+const TRAINING_STATIONS = [
+  { key: 'select',    name: 'Event Selection' },
+  { key: 'inventory', name: 'Inventory Allocation' },
+  { key: 'waiting',   name: 'Waiting Room' },
+  { key: 'bots',      name: 'Bot Defense' },
+  { key: 'surge',     name: 'Checkout Surge' },
+  { key: 'support',   name: 'Fan Support' },
+  { key: 'transfers', name: 'Transfers & Resale' },
+  { key: 'entry',     name: 'Event Day Entry' },
+];
+
+function startTraining() {
+  if (OnboardingState.active) finishOrientation({ suppressFocus: true });
+  if (OnboardingState.mode) { OnboardingState.mode = null; obClear(); }
+  TrainingState.active = true;
+  TrainingState.index = 0;
+  TrainingState.passed = [];
+  // Static practice baseline — training never applies meter penalties.
+  State.meters = { fan: 50, integrity: 50, ops: 50 };
+  hideScoreHud();
+  setMood('');
+  renderTrainingStation(0);
+}
+function exitTraining() {
+  TrainingState.active = false;
+  State.chapter = 0;
+  renderHUD();
+  renderTitle();
+}
+
+function renderTrainingStation(idx) {
+  TrainingState.index = idx;
+  State.chapter = -4; // sentinel: score HUD stays hidden; not a scored chapter
+  const meta = TRAINING_STATIONS[idx];
+  const total = TRAINING_STATIONS.length;
+  const isLast = idx === total - 1;
+  renderHUD(); // paints static meters; labels overridden below
+  $('#chapterLabel').textContent = 'Training Shift';
+  $('#chapterTitle').textContent = meta.name;
+  $('#hudChip').textContent = `TRAIN ${idx + 1}/${total}`;
+
+  const spec = TRAINING_BUILDERS[meta.key]();
+  const html = `
+    <div class="tr-chrome">
+      <span class="tr-step">STATION ${idx + 1} / ${total}</span>
+      <span class="train-badge">Practice · No penalties</span>
+    </div>
+    <div class="briefing" style="margin-top:6px">
+      <div class="who eyebrow"><span class="led"></span> ${meta.name}</div>
+      <div class="body">${spec.teach}</div>
+    </div>
+    ${spec.body}
+    <div class="tr-fb hide" id="trFb" role="status" aria-live="polite"></div>
+    <div class="tr-actions">
+      <button class="btn ghost sm" id="trExit" type="button">Exit</button>
+      <span style="flex:1"></span>
+      <button class="btn ghost sm" id="trRetry" type="button">Retry</button>
+      <button class="btn confirm sm" id="trNext" type="button" disabled>${isLast ? 'Finish Training' : 'Next Station'}</button>
+    </div>
+    <div class="spacer"></div>`;
+  setScreen(html, (root) => {
+    const fb = $('#trFb', root);
+    const nextBtn = $('#trNext', root);
+    // Reveal the "why", enable Next, mark this station passed.
+    const success = (whyHtml) => {
+      TrainingState.passed[idx] = true;
+      fb.className = 'tr-fb ok';
+      fb.innerHTML = `<strong>✓ Nice.</strong> <span class="fb-why">${whyHtml || spec.explain}</span>`;
+      nextBtn.disabled = false;
+      playSfx('ui_confirm');
+      setTimeout(() => nextBtn.focus(), 30);
+    };
+    // Forgiving, non-punishing correction — always allows another attempt.
+    const hint = (msg) => {
+      fb.className = 'tr-fb no';
+      fb.innerHTML = `<strong>Not yet.</strong> <span class="fb-why">${msg}</span>`;
+      playSfx('ui_back');
+    };
+    spec.wire(root, { success, hint });
+    nextBtn.addEventListener('click', () => {
+      playSfx('ui_tap');
+      if (isLast) completeTraining();
+      else renderTrainingStation(idx + 1);
+    });
+    $('#trRetry', root).addEventListener('click', () => { playSfx('ui_tap'); renderTrainingStation(idx); });
+    $('#trExit', root).addEventListener('click', () => { playSfx('ui_back'); exitTraining(); });
+  });
+}
+
+// Per-station builders. Each returns { teach, body, explain, wire(root, cb) }.
+// wire() calls cb.success(whyHtml?) on the correct action and cb.hint(msg) on
+// a wrong-but-forgiven one. No station applies penalties or can hard-fail.
+const TRAINING_BUILDERS = {
+  select: () => ({
+    teach: 'Every run starts here. <strong>Tap the show you want to operate</strong> — it sets the scale and tone of the day.',
+    explain: 'The event you pick shapes venue size, demand and the stakes of every stage that follows.',
+    body: `
+      <div class="poster-list" id="trChoices">
+        ${Artists.map(a => `
+          <button class="poster" data-id="${a.id}" style="--hue:${a.hue}" type="button">
+            <div class="art">${a.icon}</div>
+            <div>
+              <div class="name">${a.name}</div>
+              <div class="genre">${a.tag}</div>
+              <div class="venue">${a.venue}</div>
+            </div>
+          </button>`).join('')}
+      </div>`,
+    wire: (root, cb) => {
+      const choices = $$('.poster', root);
+      choices.forEach(c => c.addEventListener('click', () => {
+        playSfx('ui_tap');
+        choices.forEach(x => x.classList.remove('selected'));
+        c.classList.add('selected');
+        const a = Artists.find(x => x.id === c.dataset.id);
+        State.artist = a; // lets the Entry station show a real event name
+        cb.success(`Locked in <strong>${a.name}</strong>. In a real run this choice ripples through every later decision.`);
+      }));
+    },
+  }),
+
+  inventory: () => {
+    const inv = { presale: 30, general: 45, ada: 5, vip: 10, holds: 5 }; // = 95, one +5 nudge reaches 100
+    const segMeta = {
+      presale: { c: '#38bdf8', label: 'Presale (Verified Fan)' },
+      general: { c: '#25e6a4', label: 'General Sale' },
+      ada:     { c: '#a78bfa', label: 'ADA / Accessible' },
+      vip:     { c: '#ffb64d', label: 'VIP Packages' },
+      holds:   { c: '#ff7a5c', label: 'Holds (Industry/Artist)' },
+    };
+    return {
+      teach: 'Allocate every seat. Buckets must total <strong>exactly 100%</strong>. ADA seating is protected — keep it healthy.',
+      explain: 'Balanced inventory keeps fans, revenue and compliance in check. ADA seats are never something to cut.',
+      body: `
+        <div class="panel">
+          <div class="panel-head"><h3>Allocation Desk</h3><span class="total-pill bad" id="trTotal">95%</span></div>
+          ${Object.keys(segMeta).map(k => `
+            <div class="alloc-row">
+              <div class="rowtop">
+                <span class="dotc" style="color:${segMeta[k].c};background:${segMeta[k].c}"></span>
+                <span class="lab">${segMeta[k].label}</span>
+                <span class="pct" id="trpct-${k}">${inv[k]}%</span>
+              </div>
+              <input type="range" min="0" max="60" value="${inv[k]}" data-k="${k}" aria-label="${segMeta[k].label}" />
+            </div>`).join('')}
+          <div class="tr-ada-note">▸ ADA / Accessible is protected inventory — keep it at 5% or more.</div>
+        </div>`,
+      wire: (root, cb) => {
+        const totalPill = $('#trTotal', root);
+        const recompute = () => {
+          let total = 0; Object.keys(inv).forEach(k => total += inv[k]);
+          totalPill.textContent = total + '%';
+          totalPill.classList.toggle('ok', total === 100);
+          totalPill.classList.toggle('bad', total !== 100);
+          return total;
+        };
+        $$('input[type=range]', root).forEach(input => {
+          input.addEventListener('input', () => {
+            const k = input.dataset.k; inv[k] = +input.value;
+            $(`#trpct-${k}`, root).textContent = inv[k] + '%';
+            playSfx('ui_tap');
+            const total = recompute();
+            if (total === 100 && inv.ada >= 5) {
+              cb.success('Totals hit 100% and ADA stayed protected. That is a fair, balanced house.');
+            }
+          });
+        });
+        recompute();
+      },
+    };
+  },
+
+  waiting: () => ({
+    teach: 'Hold the queue, then <strong>open the gates during the green window</strong>. Open too early and the system stalls.',
+    explain: 'Timing the release protects fairness (everyone waits together) and stability (servers stay healthy).',
+    body: `
+      <div class="room" style="min-height:120px">
+        <div class="led-strip"><div class="led-text">● WAITING ROOM OPEN ● PLEASE HOLD ● YOU ARE IN LINE ● DO NOT REFRESH ●</div></div>
+        <div class="rail r1"></div><div class="rail r2"></div>
+        <div class="crowd" id="trCrowd"></div>
+      </div>
+      <div class="gate-bar" style="margin-top:12px">
+        <div class="ideal" id="trIdeal" style="left:60%;right:18%"></div>
+        <div class="marker" id="trMarker" style="left:0%"></div>
+      </div>
+      <div class="window-hint" id="trWindowHint">Hold for the green window…</div>
+      <div class="spacer" style="min-height:6px"></div>
+      <button class="btn confirm" id="trOpenBtn" type="button">Open the Gates</button>`,
+    wire: (root, cb) => {
+      const marker = $('#trMarker', root);
+      const hint = $('#trWindowHint', root);
+      const openBtn = $('#trOpenBtn', root);
+      const crowd = $('#trCrowd', root);
+      for (let i = 0; i < 8; i++) { const f = document.createElement('div'); f.innerHTML = personMarkup({ cls: 'fan' }); crowd.appendChild(f.firstElementChild); }
+      const idealStart = 60, idealEnd = 82;
+      let progress = 0, done = false;
+      const reduce = !!Save.settings.reduceMotion;
+      const inGreen = () => progress >= idealStart && progress <= idealEnd;
+      const paint = () => {
+        marker.style.left = progress + '%';
+        const g = inGreen();
+        hint.classList.toggle('hot', g);
+        hint.textContent = g ? 'NOW — open the gates!' : (progress < idealStart ? 'Hold… warming up' : 'Hold…');
+      };
+      if (reduce) { progress = 71; paint(); }
+      else {
+        const target = 71, startMs = performance.now(), dur = 3800;
+        const step = (now) => {
+          if (done) return;
+          const t = Math.min(1, (now - startMs) / dur);
+          progress = target * t; paint();
+          if (t < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
+      openBtn.addEventListener('click', () => {
+        if (done) return;
+        if (inGreen()) {
+          done = true; playSfx('gate_open');
+          $$('.fan', crowd).forEach(f => f.classList.add('cheer'));
+          cb.success();
+        } else {
+          cb.hint('Too early — the marker has to be inside the green band. Wait for it, then open.');
+        }
+      });
+    },
+  }),
+
+  bots: () => ({
+    teach: 'Fraud leaves tells. <strong>Drag the suspicious account into the Fraud Bin</strong> — and leave the real fan alone.',
+    explain: 'Blocking bots protects Integrity; binning real fans hurts Fans. Read the tells before you act.',
+    body: `
+      <div class="panel tight">
+        <div class="bot-stage" id="trBotStage" style="min-height:210px">
+          <div class="fraud-bin" id="trBin">
+            <span class="binicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m2 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></span>
+            <div>Fraud Bin</div>
+          </div>
+        </div>
+        <p class="small muted" style="margin-top:8px">Bot tells: red avatar · "Same device x12" · "Rapid burst". Real fans look ordinary.</p>
+      </div>`,
+    wire: (root, cb) => {
+      const stageEl = $('#trBotStage', root);
+      const bin = $('#trBin', root);
+      const makeAcct = (isBot, x, y) => {
+        const el = document.createElement('div');
+        el.className = 'acct' + (isBot ? ' bot' : '');
+        el.dataset.bot = isBot ? '1' : '0';
+        el.innerHTML = isBot
+          ? `<div class="av bot-av">${BOT_AV_SVG}</div><div class="name">usr_4421</div><span class="tag">Same device x12</span>`
+          : `<div class="av human">${personMarkup({})}</div><div class="name">Maya</div><span class="tag">Verified fan</span>`;
+        el.style.left = x + 'px'; el.style.top = y + 'px';
+        stageEl.appendChild(el);
+        let dragging = false, offX = 0, offY = 0, homeX = x, homeY = y;
+        const down = (e) => {
+          dragging = true;
+          const r = el.getBoundingClientRect();
+          offX = e.clientX - r.left; offY = e.clientY - r.top;
+          el.classList.add('dragging');
+          if (e.pointerId != null && el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch (err) {} }
+          playSfx('ui_tap'); e.preventDefault();
+        };
+        const move = (e) => {
+          if (!dragging) return;
+          const sR = stageEl.getBoundingClientRect();
+          let nx = clamp(e.clientX - sR.left - offX, -10, sR.width - 74);
+          let ny = clamp(e.clientY - sR.top - offY, -10, sR.height - 46);
+          el.style.left = nx + 'px'; el.style.top = ny + 'px';
+          bin.classList.toggle('hot', rectsOverlap(el, bin));
+        };
+        const up = () => {
+          if (!dragging) return;
+          dragging = false; el.classList.remove('dragging');
+          const over = rectsOverlap(el, bin);
+          bin.classList.remove('hot');
+          if (over && isBot) {
+            el.style.transition = 'opacity 200ms, transform 200ms';
+            el.style.transform = 'scale(0.4)'; el.style.opacity = '0';
+            setTimeout(() => el.remove(), 220);
+            playSfx('scanner_beep');
+            cb.success('The tells gave it away — cloned device, rapid burst. That is exactly what belongs in Fraud Review.');
+          } else if (over && !isBot) {
+            el.style.left = homeX + 'px'; el.style.top = homeY + 'px';
+            cb.hint('That is a real fan — false positives hurt Fans. Bin the account with the bot tells instead.');
+          } else {
+            el.style.left = homeX + 'px'; el.style.top = homeY + 'px';
+          }
+        };
+        el.addEventListener('pointerdown', down);
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointercancel', up);
+      };
+      // Place synchronously — setScreen mounts before wire() runs, so the stage
+      // already has layout. (Avoids an empty-stage flash and works even when the
+      // tab is backgrounded and rAF is throttled.)
+      const w = stageEl.clientWidth || 300;
+      makeAcct(true, 14, 44);
+      makeAcct(false, Math.max(110, w - 100), 44);
+    },
+  }),
+
+  surge: () => ({
+    teach: 'Traffic is climbing. <strong>Tap Boost to absorb load, then Cool to shed the rest</strong>. Keep the rack under 100%.',
+    explain: 'Boost buys headroom fast; Cool trims what is left. Together they keep clusters from crashing during a spike.',
+    body: `
+      <div class="panel tight">
+        <div class="servers" style="grid-template-columns:1fr">
+          <div class="server" data-i="1">
+            <h4>Cluster A</h4>
+            <div class="rack"><div class="u"></div><div class="u"></div><div class="u"></div></div>
+            <div class="load-bar"><div class="load-fill" id="trLoadFill" style="width:55%"></div></div>
+            <div class="load-num"><span class="num" id="trLoadNum">55</span>%</div>
+            <div class="server-actions">
+              <button class="mini-btn primary" id="trBoost" type="button">Boost</button>
+              <button class="mini-btn" id="trCool" type="button">Cool</button>
+            </div>
+          </div>
+        </div>
+      </div>`,
+    wire: (root, cb) => {
+      const fill = $('#trLoadFill', root), num = $('#trLoadNum', root);
+      const boostBtn = $('#trBoost', root), coolBtn = $('#trCool', root);
+      let load = 55, usedBoost = false, usedCool = false, done = false;
+      const paint = () => { fill.style.width = Math.min(100, load) + '%'; num.textContent = Math.round(load); };
+      // Load climbs slowly but is capped below the crash line — never fails.
+      const timer = setInterval(() => { if (done) return; if (load < 82) load = Math.min(82, load + 1.4); paint(); }, 200);
+      const check = () => { if (usedBoost && usedCool && !done) { done = true; clearInterval(timer); cb.success(); } };
+      boostBtn.addEventListener('click', () => { usedBoost = true; load = clamp(load - 28, 20, 100); paint(); playSfx('server_cool'); check(); });
+      coolBtn.addEventListener('click', () => { usedCool = true; load = clamp(load - 16, 10, 100); paint(); playSfx('ui_tap'); check(); });
+    },
+  }),
+
+  support: () => {
+    const good = "Tickets can take up to 30 minutes — I've just resent yours, please check your spam folder.";
+    const bad = 'Tickets are non-refundable per our policy. Closing this ticket.';
+    const opts = shuffle([{ text: good, correct: true }, { text: bad, correct: false }]);
+    return {
+      teach: "<strong>Match the fan's issue to the right response.</strong> Read what they actually need before you reply.",
+      explain: "The email was just delayed — resending it and pointing to spam solves the real problem without brushing them off.",
+      body: `
+        <div class="panel">
+          <div class="support-msg" id="trSupp">
+            <div class="avatar">${personMarkup({ cls: 'big' })}</div>
+            <div class="msgbody">
+              <div class="from"><span class="status"></span><span class="fromtext">Maya, 19</span></div>
+              <div class="body">"I bought a ticket but the confirmation email never arrived. Help?"</div>
+            </div>
+          </div>
+          <div class="reply-list" id="trReplies"></div>
+        </div>`,
+      wire: (root, cb) => {
+        const list = $('#trReplies', root);
+        opts.forEach(o => {
+          const b = document.createElement('button');
+          b.className = 'reply'; b.type = 'button'; b.textContent = o.text;
+          b.addEventListener('click', () => {
+            if (o.correct) {
+              $$('.reply', list).forEach(x => x.disabled = true);
+              b.classList.add('correct');
+              cb.success();
+            } else {
+              b.classList.add('wrong');
+              cb.hint('That reply dismisses the fan instead of fixing the issue. Choose the one that actually resends the ticket.');
+              setTimeout(() => b.classList.remove('wrong'), 800);
+            }
+          });
+          list.appendChild(b);
+        });
+      },
+    };
+  },
+
+  transfers: () => {
+    const cases = [
+      { name: 'Account #4421', pill: 'Risk Flag', pillCls: 'fraud',
+        body: 'Bought 8 tickets in 9 seconds from a known reseller IP pool. Wants instant transfer to 8 different emails.',
+        flags: 'Velocity: 8/9s · IP: reseller pool · Pattern: mass transfer',
+        best: 'deny', why: 'Clear fraud signals and no legitimate reason — deny it outright to protect real fans.' },
+      { name: 'Account #7702', pill: 'Risk Flag', pillCls: 'fraud',
+        body: 'Claims a phishing scam took their tickets — but they also forwarded the original email to themselves this morning.',
+        flags: 'Inconsistent timeline · Self-forwarded mail · Cross-check needed',
+        best: 'escalate', why: 'The story does not add up but it is not provably fraud. Escalate so a specialist can verify.' },
+    ];
+    return {
+      teach: 'Decide each case: <strong>Approve</strong>, <strong>Deny</strong>, or <strong>Escalate</strong> when the evidence is incomplete.',
+      explain: 'Rubber-stamping fraud wrecks Integrity; denying real fans wrecks Fans. Escalate the genuinely murky ones.',
+      body: `
+        <div class="panel">
+          <div class="telemetry" style="margin-bottom:8px"><span class="t">CASE <strong id="trCaseNum">1</strong>/2</span></div>
+          <div class="case-stack" id="trCaseStack"></div>
+          <div class="case-actions">
+            <button class="btn danger" data-act="deny" type="button">${IcX}Deny</button>
+            <button class="btn warn" data-act="escalate" type="button">${IcUp}Escalate</button>
+            <button class="btn confirm" data-act="approve" type="button">${IcCheck}Approve</button>
+          </div>
+        </div>`,
+      wire: (root, cb) => {
+        const stackEl = $('#trCaseStack', root);
+        const caseNum = $('#trCaseNum', root);
+        let i = 0, current = null;
+        const render = () => {
+          const c = cases[i];
+          caseNum.textContent = (i + 1);
+          const card = document.createElement('div');
+          card.className = 'case-card';
+          card.innerHTML = `
+            <div class="doc-head"><span class="pill ${c.pillCls}">${c.pill}</span><span class="casefile">CASE-${1000 + i}</span></div>
+            <div class="name">${c.name}</div>
+            <div class="body">${c.body}</div>
+            <div class="flags"><strong>Signals:</strong> ${c.flags}</div>
+            <div class="stamp"></div>`;
+          stackEl.appendChild(card);
+          current = { el: card, data: c };
+          // Timer (not rAF) so the card still reveals in a backgrounded tab.
+          setTimeout(() => { card.style.transform = 'translateY(0)'; card.style.opacity = '1'; }, 20);
+        };
+        const decide = (act) => {
+          if (!current) return;
+          const c = current.data;
+          if (act !== c.best) {
+            cb.hint(act === 'approve'
+              ? 'Approving this would let fraud through. Look at the signals again.'
+              : (c.best === 'escalate' ? 'This one is genuinely murky — escalate it rather than guess.' : 'Not quite — the signals point the other way.'));
+            return;
+          }
+          const el = current.el; current = null;
+          const stamp = el.querySelector('.stamp');
+          stamp.className = 'stamp ' + act;
+          stamp.textContent = act === 'deny' ? 'Denied' : act === 'approve' ? 'Approved' : 'Escalated';
+          void stamp.offsetWidth; stamp.classList.add('show');
+          playSfx(act === 'deny' ? 'stamp_deny' : 'stamp_approve');
+          el.style.transition = 'opacity 300ms, transform 300ms';
+          el.style.opacity = '0'; el.style.transform = 'translateY(-10px)';
+          setTimeout(() => el.remove(), 300);
+          i++;
+          if (i >= cases.length) cb.success('Both calls correct — deny the obvious fraud, escalate the murky one.');
+          else setTimeout(render, 340);
+        };
+        $$('.case-actions .btn', root).forEach(b => b.addEventListener('click', () => decide(b.dataset.act)));
+        render();
+      },
+    };
+  },
+
+  entry: () => {
+    const evName = State.artist ? State.artist.name : 'The Great Onsale';
+    const tickets = [
+      { valid: true,  name: 'Maya Lopez',   badges: '<span class="badge good">Verified</span>', dim: false },
+      { valid: false, name: 'Jordan Khoury', badges: '<span class="badge bad">Duplicate</span>', dim: true },
+    ];
+    return {
+      teach: 'Tickets reach the scanner one at a time. <strong>Check the QR, name and flags</strong>, then tap Valid or Invalid.',
+      explain: 'A glowing QR + Verified badge is clean; a duplicate flag or weak QR means turn it away. Check every indicator.',
+      body: `
+        <div class="panel tight">
+          <div class="telemetry"><span class="t">TKT <strong id="trTixNum">1</strong>/2</span></div>
+          <div class="gate-stage" id="trGate" style="min-height:200px">
+            <div class="gate-arch"><span class="lamp"></span><span class="glabel">GATE A · SCAN</span><span class="lamp"></span></div>
+            <div class="scan-beam"></div>
+          </div>
+          <div class="gate-controls">
+            <button class="btn danger" id="trInvalid" type="button">${IcX}Invalid</button>
+            <button class="btn confirm" id="trValid" type="button">${IcCheck}Valid</button>
+          </div>
+        </div>`,
+      wire: (root, cb) => {
+        const gate = $('#trGate', root);
+        const tixNum = $('#trTixNum', root);
+        let i = 0, current = null, locked = false;
+        const spawn = () => {
+          const t = tickets[i]; tixNum.textContent = (i + 1);
+          const card = document.createElement('div');
+          card.className = 'ticket ' + (t.dim ? 'dim' : 'glow');
+          card.innerHTML = `
+            <div class="tkt-top"><span>${evName}</span><span>GATE A</span></div>
+            <div class="name">${t.name}</div>
+            <div class="qr"></div>
+            <div class="row"><span>SEC 102 · ROW K · 12</span><span>#${1000 + i}</span></div>
+            <div class="badges">${t.badges}</div>`;
+          card.style.left = '50%';
+          card.classList.add('settle');
+          gate.appendChild(card);
+          current = t;
+        };
+        const decide = (choice) => {
+          if (!current || locked) return;
+          const right = (choice === 'valid') === current.valid;
+          if (!right) {
+            cb.hint(current.valid
+              ? 'This ticket is clean — glowing QR and a Verified badge. It should be waved through.'
+              : 'Look again — there is a Duplicate flag and a weak QR. That ticket must be turned away.');
+            return;
+          }
+          locked = true; playSfx('scanner_beep');
+          const card = gate.querySelector('.ticket');
+          if (card) { card.style.transition = 'opacity 300ms, left 300ms'; card.style.opacity = '0'; card.style.left = current.valid ? '140%' : '-40%'; setTimeout(() => card.remove(), 300); }
+          i++;
+          if (i >= tickets.length) cb.success();
+          else setTimeout(() => { locked = false; spawn(); }, 550); // pause between tickets
+        };
+        $('#trValid', root).addEventListener('click', () => decide('valid'));
+        $('#trInvalid', root).addEventListener('click', () => decide('invalid'));
+        spawn();
+      },
+    };
+  },
+};
+
+function completeTraining() {
+  TrainingState.active = false;
+  State.chapter = -4;
+  const firstTime = !Save.onboarding.trainingRewardClaimed;
+  let rewardMsg;
+  if (firstTime) {
+    grantXp(ONBOARD_XP_REWARD);           // one-time only — no farming
+    grantAchievement('training_ace');     // queues the badge popup
+    Save.onboarding.trainingRewardClaimed = true;
+    rewardMsg = `+${ONBOARD_XP_REWARD} XP · Training badge earned`;
+  } else {
+    rewardMsg = 'Reward already claimed — replay freely, no farming.';
+  }
+  Save.onboarding.trainingComplete = true;
+  persist();
+  syncLevelUnlocks();
+  renderHUD();
+  $('#chapterLabel').textContent = 'Training Shift';
+  $('#chapterTitle').textContent = 'Complete';
+  $('#hudChip').textContent = 'TRAIN ✓';
+  const html = `
+    <div class="title-hero" style="padding-top:8px">
+      <div class="kicker" style="color:var(--accent-2)">All Stations Cleared</div>
+      <div class="logo" style="font-size:29px;line-height:1.05">TRAINING SHIFT<br>COMPLETE</div>
+    </div>
+    <div class="panel">
+      <p class="small" style="margin:0 0 10px;color:var(--ink-2)">You practiced all eight stages. What each meter rewards:</p>
+      <div class="goal-card" style="margin-bottom:6px"><div class="gc-top" style="margin-bottom:0"><span class="gc-tag daily">Fans</span><span class="gc-name" style="font-size:12px">Satisfaction — smooth queues &amp; fair access.</span></div></div>
+      <div class="goal-card" style="margin-bottom:6px"><div class="gc-top" style="margin-bottom:0"><span class="gc-tag weekly">Integrity</span><span class="gc-name" style="font-size:12px">Fairness &amp; security — block bots, escalate fraud.</span></div></div>
+      <div class="goal-card"><div class="gc-top" style="margin-bottom:0"><span class="gc-tag daily">Operations</span><span class="gc-name" style="font-size:12px">Stability &amp; efficiency — open on time, hold the servers.</span></div></div>
+      <div class="tr-fb ok" style="margin-top:12px"><strong>🎓 ${rewardMsg}</strong></div>
+    </div>
+    <div class="stack">
+      <button class="btn" id="trStartStory" type="button">Start Story Mode</button>
+      <button class="btn ghost" id="trHome" type="button">Return Home</button>
+      <button class="btn ghost sm" id="trReplay" type="button">Replay Training</button>
+    </div>
+    <div class="spacer"></div>`;
+  setScreen(html, (root) => {
+    $('#trStartStory', root).addEventListener('click', () => { playSfx('ui_confirm'); beginStory(); });
+    $('#trHome', root).addEventListener('click', () => { playSfx('ui_tap'); State.chapter = 0; renderHUD(); renderTitle(); });
+    $('#trReplay', root).addEventListener('click', () => { playSfx('ui_tap'); startTraining(); });
+    // One-time achievement popup over the recap (safe delayed-visibility overlay).
+    if (firstTime) setTimeout(() => playMoments(() => {}), 420);
+  });
+}
+
 // ----- Wire global + boot -------------------------------------------
 $('#collectionBtn').addEventListener('click', () => { playSfx('ui_tap'); renderCollection(); });
 // Load persistent save (graceful if none / corrupt), then apply cosmetics
 // & settings before the first paint so the hub reflects saved progress.
 loadSave();
+migrateOnboarding();  // veterans: mark orientation done; surface Training as optional
 syncLevelUnlocks();   // ensure level-appropriate cosmetics are marked owned
 ensureGoals();        // roll daily/weekly goals if the date changed
 persist();
@@ -5050,6 +6160,7 @@ applyEquippedTheme();
 applySettings();
 renderHUD();
 gotoChapter(0);
+maybeStartOnboarding(); // fresh save → auto-open the guided orientation tour
 </script>
 </body>
 </html>
